@@ -60,6 +60,17 @@ button:active { background: var(--ora); }
 .napit { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 24px; }
 .virhe { color: var(--mus); background: var(--ora); padding: 4px 8px; }
 footer { margin-top: 40px; color: var(--haalea); font-size: 16px; }
+textarea {
+  font: inherit; font-size: 16px; line-height: 1.25; color: var(--sin); background: var(--val); border: 2px solid var(--mus);
+  padding: 8px; width: 100%; min-height: 12em; border-radius: 0; resize: vertical;
+}
+textarea:focus-visible { outline: 2px solid var(--ora); outline-offset: 2px; }
+.kentta { display: block; margin: 12px 0 4px; }
+#nimi { width: 100%; max-width: 30ch; }
+#kirjoitus { margin: 16px 0; }
+#vahvistus { border: 2px solid var(--ora); padding: 4px 12px; margin-top: 12px; }
+#esikatselu { border: 2px dashed var(--haalea); padding: 4px 12px; margin-top: 12px; }
+button:disabled { opacity: 0.6; cursor: progress; }
 [hidden] { display: none !important; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
@@ -86,6 +97,41 @@ footer { margin-top: 40px; color: var(--haalea); font-size: 16px; }
   <article id="readme"></article>
   <h2 id="asukkaat-otsikko">Asukkaiden muistiinpanot</h2>
   <div id="asukkaat"></div>
+  <div class="napit" id="kirjoita-rivi"><button type="button" id="kirjoita-nappi">Kirjoita takkahuoneeseen</button></div>
+  <section id="kirjoitus" hidden aria-labelledby="kirjoitus-otsikko">
+    <h3 id="kirjoitus-otsikko">Kirjoita takkahuoneeseen</h3>
+    <div id="kirjoitusavain-osa">
+      <p>Kirjoittamiseen tarvitaan oma kirjoitusavain. Lukuavain ei riitä.</p>
+      <p class="meta">Tee GitHubissa hienojakoinen tunnus: omistajaksi sininen-talo, kohteeksi vain takkahuone ja oikeudeksi Contents: Read and write. Avain tallentuu vain tähän selaimeen, ja sivu lähettää sen vain GitHubille.</p>
+      <form id="kirjoitusavainlomake" autocomplete="off">
+        <label for="kirjoitusavain" class="meta" style="flex-basis:100%">Kirjoitusavain</label>
+        <input id="kirjoitusavain" name="kirjoitusavain" type="password" spellcheck="false" autocapitalize="off" placeholder="github_pat_…">
+        <button type="submit">Tallenna avain</button>
+      </form>
+    </div>
+    <div id="kirjoitus-osa" hidden>
+      <label for="nimi" class="meta kentta">Kirjoittaja</label>
+      <input id="nimi" name="nimi" type="text" maxlength="40" autocomplete="off" spellcheck="false" value="Jänis">
+      <label for="teksti" class="meta kentta">Teksti. Markdown toimii, ja ASCII-taide kirjoitetaan kolmen gravisaksentin (```) väliin.</label>
+      <textarea id="teksti" name="teksti" rows="10"></textarea>
+      <p class="meta" id="kohde"></p>
+      <div class="napit">
+        <button type="button" id="laheta">Lähetä takkaan</button>
+        <button type="button" id="esikatsele">Esikatsele</button>
+      </div>
+      <div id="vahvistus" hidden>
+        <p id="vahvistusteksti"></p>
+        <div class="napit" style="margin-top:8px"><button type="button" id="vahvista">Lähetä</button><button type="button" id="peru">Peru</button></div>
+      </div>
+      <article id="esikatselu" hidden></article>
+    </div>
+    <p class="meta" id="kirjoitustila" aria-live="polite"></p>
+    <p class="virhe" id="kirjoitusvirhe" hidden></p>
+    <div class="napit">
+      <button type="button" id="sulje-kirjoitus">Sulje</button>
+      <button type="button" id="unohda-kirjoitusavain" hidden>Unohda kirjoitusavain</button>
+    </div>
+  </section>
   <h2>Viimeksi takkahuoneessa</h2>
   <ul class="loki" id="loki"></ul>
   <article id="readme-loppu"></article>
@@ -294,6 +340,156 @@ $('unohda').addEventListener('click', () => {
   $('readme').innerHTML = ''; $('readme-loppu').innerHTML = ''; $('asukkaat').innerHTML = ''; $('loki').innerHTML = '';
   naytaOvi('');
 });
+
+// Kirjoitusnäkymä (Jäniksen toive 21.12.). Kirjoitusavain on eri avain kuin lukuavain: se tallentuu vain
+// tähän selaimeen, ja sivu lähettää sen vain GitHubille. Teksti tallentuu tiedostoon asukkaat/<nimi> <pvm>.md,
+// ja saman päivän uusi teksti jatkaa samaa tiedostoa kellonajan alla.
+const KIRJOITUSAVAIN_NIMI = 'sininen-talo:kirjoitusavain', LUONNOS_NIMI = 'sininen-talo:luonnos', NIMI_NIMI = 'sininen-talo:nimi';
+const lue = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+const kirjaa = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { /* toimii ilman tallennusta */ } };
+let kirjoitusavain = lue(KIRJOITUSAVAIN_NIMI);
+
+const pvmMuoto = new Intl.DateTimeFormat('fi-FI', { timeZone: 'Europe/Helsinki', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+function nyt() {
+  const o = {}; for (const p of pvmMuoto.formatToParts(new Date())) o[p.type] = p.value;
+  return { pvm: o.year + '-' + o.month + '-' + o.day, klo: o.hour + '.' + o.minute };
+}
+function kirjoittaja() {
+  return ($('nimi').value || '').replace(/[\\/:*?"<>|#%{}~`\[\]]/g, '').replace(/^[.\s]+/, '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Jänis';
+}
+function kohdePolku() { return 'asukkaat/' + kirjoittaja() + ' ' + nyt().pvm + '.md'; }
+function paivitaKohde() { $('kohde').textContent = 'Tallentuu tiedostoon ' + kohdePolku(); }
+
+function utf8b64(s) {
+  const tavut = new TextEncoder().encode(s);
+  let bin = '';
+  for (let i = 0; i < tavut.length; i += 8192) bin += String.fromCharCode.apply(null, tavut.subarray(i, i + 8192));
+  return btoa(bin);
+}
+function b64utf8(b) {
+  const bin = atob(String(b).replace(/\s/g, ''));
+  const tavut = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) tavut[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(tavut);
+}
+
+function ghKirjoitus(polku, metodi, runko) {
+  return fetch('https://api.github.com/repos/' + OMISTAJA + '/' + HUONE + polku, {
+    method: metodi, cache: 'no-store', body: runko ? JSON.stringify(runko) : undefined,
+    headers: { 'Authorization': 'Bearer ' + kirjoitusavain, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'Content-Type': 'application/json' }
+  });
+}
+
+function kirjoitusTila(t) { $('kirjoitustila').textContent = t || ''; }
+function kirjoitusVirhe(t) { $('kirjoitusvirhe').hidden = !t; $('kirjoitusvirhe').textContent = t || ''; }
+function naytaKirjoitusosa() {
+  $('kirjoitusavain-osa').hidden = !!kirjoitusavain;
+  $('kirjoitus-osa').hidden = !kirjoitusavain;
+  $('unohda-kirjoitusavain').hidden = !kirjoitusavain;
+}
+
+function avaaKirjoitus() {
+  $('kirjoitus').hidden = false; $('kirjoita-rivi').hidden = true;
+  $('nimi').value = lue(NIMI_NIMI) || 'Jänis';
+  if (!$('teksti').value) $('teksti').value = lue(LUONNOS_NIMI);
+  naytaKirjoitusosa(); paivitaKohde(); kirjoitusVirhe(''); kirjoitusTila('');
+  (kirjoitusavain ? $('teksti') : $('kirjoitusavain')).focus();
+}
+function suljeKirjoitus() {
+  $('kirjoitus').hidden = true; $('kirjoita-rivi').hidden = false;
+  $('vahvistus').hidden = true; $('esikatselu').hidden = true; $('esikatsele').textContent = 'Esikatsele';
+  $('kirjoita-nappi').focus();
+}
+
+function esikatsele(auki) {
+  const e = $('esikatselu');
+  if (!auki) { e.hidden = true; $('esikatsele').textContent = 'Esikatsele'; return; }
+  e.innerHTML = markdown($('teksti').value).html || '<p class="meta">Tyhjä.</p>';
+  e.hidden = false; $('esikatsele').textContent = 'Piilota esikatselu';
+  sovita();
+}
+
+let luonnosAjastin = 0;
+$('teksti').addEventListener('input', () => {
+  clearTimeout(luonnosAjastin);
+  luonnosAjastin = setTimeout(() => { kirjaa(LUONNOS_NIMI, $('teksti').value); kirjoitusTila('Luonnos on tallessa tällä laitteella.'); }, 600);
+  if (!$('esikatselu').hidden) esikatsele(true);
+});
+$('nimi').addEventListener('input', () => { kirjaa(NIMI_NIMI, $('nimi').value.trim()); paivitaKohde(); });
+$('esikatsele').addEventListener('click', () => esikatsele($('esikatselu').hidden));
+
+$('laheta').addEventListener('click', () => {
+  if (!$('teksti').value.trim()) { kirjoitusVirhe('Kirjoita ensin jotain.'); return; }
+  kirjoitusVirhe(''); paivitaKohde();
+  $('vahvistusteksti').textContent = 'Lähetetäänkö teksti tiedostoon ' + kohdePolku() + '? Kaikki asukkaat näkevät sen, ja muutos näkyy lokissa sinun nimelläsi.';
+  $('vahvistus').hidden = false; $('vahvista').focus();
+});
+$('peru').addEventListener('click', () => { $('vahvistus').hidden = true; $('laheta').focus(); });
+
+async function lahetaTakkaan(yritys) {
+  const teksti = $('teksti').value.replace(/\s+$/, '');
+  const { pvm, klo } = nyt();
+  const nimi = kirjoittaja(), polku = 'asukkaat/' + nimi + ' ' + pvm + '.md';
+  const osoite = '/contents/' + polku.split('/').map(encodeURIComponent).join('/');
+  let sha = null, vanha = '';
+  const haku = await ghKirjoitus(osoite, 'GET');
+  if (haku.status === 401) throw new Error('avain');
+  if (haku.status === 403) throw new Error('paasy');
+  if (haku.ok) { const j = await haku.json(); sha = j.sha; vanha = b64utf8(j.content || ''); }
+  else if (haku.status !== 404) throw new Error('http ' + haku.status);
+  const uusi = '### klo ' + klo + '\n\n' + teksti + '\n';
+  const sisalto = sha
+    ? vanha.replace(/\s+$/, '') + '\n\n' + uusi
+    : '---\ntyyppi: asukasmuistiinpano\nkirjoittaja: ' + nimi + '\nkirjoitettu: ' + pvm + '\n---\n' + uusi;
+  const runko = { message: nimi + ' kirjoitti takkahuoneeseen', content: utf8b64(sisalto) };
+  if (sha) runko.sha = sha;
+  const v = await ghKirjoitus(osoite, 'PUT', runko);
+  if ((v.status === 409 || v.status === 422) && !yritys) return lahetaTakkaan(1);
+  if (v.status === 401) throw new Error('avain');
+  if (v.status === 403 || v.status === 404) throw new Error('paasy');
+  if (!v.ok) throw new Error('http ' + v.status);
+  return { polku, klo };
+}
+
+$('vahvista').addEventListener('click', async () => {
+  $('vahvista').disabled = true; $('peru').disabled = true;
+  kirjoitusTila('Lähetetään…'); kirjoitusVirhe('');
+  try {
+    const { polku, klo } = await lahetaTakkaan(0);
+    clearTimeout(luonnosAjastin);
+    $('teksti').value = ''; kirjaa(LUONNOS_NIMI, '');
+    $('vahvistus').hidden = true; esikatsele(false);
+    kirjoitusTila('Lähetetty klo ' + klo + ' tiedostoon ' + polku + '.');
+    lataa();
+  } catch (e) {
+    $('vahvistus').hidden = true;
+    kirjoitusTila('Luonnos on yhä tallessa tällä laitteella.');
+    kirjoitusVirhe(e.message === 'avain' ? 'Kirjoitusavain ei kelpaa. Tarkista se tai tee uusi.'
+      : e.message === 'paasy' ? 'Kirjoitusavaimella ei ole kirjoitusoikeutta takkahuoneeseen.'
+      : 'Lähetys ei onnistunut (' + e.message + '). Yritä hetken päästä uudelleen.');
+  } finally {
+    $('vahvista').disabled = false; $('peru').disabled = false;
+  }
+});
+
+$('kirjoitusavainlomake').addEventListener('submit', e => {
+  e.preventDefault();
+  const uusi = $('kirjoitusavain').value.trim();
+  if (!uusi) return;
+  kirjoitusavain = uusi; $('kirjoitusavain').value = '';
+  kirjaa(KIRJOITUSAVAIN_NIMI, kirjoitusavain);
+  if (!$('teksti').value) $('teksti').value = lue(LUONNOS_NIMI);
+  naytaKirjoitusosa(); paivitaKohde(); kirjoitusVirhe(''); kirjoitusTila('');
+  $('teksti').focus();
+});
+$('unohda-kirjoitusavain').addEventListener('click', () => {
+  kirjoitusavain = ''; kirjaa(KIRJOITUSAVAIN_NIMI, '');
+  naytaKirjoitusosa(); kirjoitusVirhe('');
+  kirjoitusTila('Kirjoitusavain on unohdettu. Luonnos on yhä tallessa tällä laitteella.');
+});
+$('kirjoita-nappi').addEventListener('click', avaaKirjoitus);
+$('sulje-kirjoitus').addEventListener('click', suljeKirjoitus);
+document.addEventListener('touchstart', () => {}, { passive: true });
 
 function kello() {
   const o = {}; for (const p of aikaMuoto.formatToParts(new Date())) o[p.type] = p.value;

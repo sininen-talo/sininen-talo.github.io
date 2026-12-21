@@ -81,6 +81,7 @@ footer { margin-top: 40px; color: var(--haalea); font-size: 16px; }
   <div id="asukkaat"></div>
   <h2>Viimeksi takkahuoneessa</h2>
   <ul class="loki" id="loki"></ul>
+  <article id="readme-loppu"></article>
   <div class="napit">
     <button type="button" id="paivita">Päivitä</button>
     <button type="button" id="unohda">Unohda avain</button>
@@ -178,6 +179,18 @@ function markdown(lahde) {
   return { html: h, meta };
 }
 
+// README jaetaan ensimmäisen ##-otsikon kohdalta: alku (lause, ruutu ja esittely) näytetään ylimpänä,
+// sitten muistiinpanot ja loki, ja vasta niiden jälkeen asukkaat, säännöt ja muut tiedot (Jäniksen idea 21.12.).
+function jaaReadme(lahde) {
+  const L = lahde.replace(/\r\n?/g, '\n').split('\n');
+  let aidassa = false;
+  for (let i = 0; i < L.length; i++) {
+    if (/^```/.test(L[i])) aidassa = !aidassa;
+    else if (!aidassa && /^##\s/.test(L[i])) return [L.slice(0, i).join('\n'), L.slice(i).join('\n')];
+  }
+  return [lahde, ''];
+}
+
 function sovita() {
   for (const p of document.querySelectorAll('pre.ascii')) {
     const sarakkeita = +p.dataset.cols || 80;
@@ -215,8 +228,11 @@ async function lataa() {
       gh('/contents/asukkaat').catch(() => []),
       gh('/commits?per_page=8').catch(() => [])
     ]);
-    $('readme').innerHTML = markdown(readme).html;
-    const tiedostot = (Array.isArray(kansio) ? kansio : []).filter(t => t.type === 'file' && /\.md$/i.test(t.name)).sort((a, b) => a.name.localeCompare(b.name, 'fi'));
+    const [eteinen, loppu] = jaaReadme(readme);
+    $('readme').innerHTML = markdown(eteinen).html;
+    $('readme-loppu').innerHTML = loppu ? markdown(loppu).html : '';
+    const nimi = t => t.name.replace(/\.md$/i, '');
+    const tiedostot = (Array.isArray(kansio) ? kansio : []).filter(t => t.type === 'file' && /\.md$/i.test(t.name)).sort((a, b) => nimi(a).localeCompare(nimi(b), 'fi'));
     $('asukkaat').innerHTML = tiedostot.map(t => '<details data-polku="' + esc(t.path) + '"><summary>' + esc(t.name.replace(/\.md$/i, '')) + '</summary><div class="sisalto meta">avataan…</div></details>').join('') || '<p class="meta">Ei vielä muistiinpanoja.</p>';
     for (const d of $('asukkaat').querySelectorAll('details')) {
       d.addEventListener('toggle', async () => {
@@ -268,7 +284,7 @@ $('ovilomake').addEventListener('submit', e => {
 $('paivita').addEventListener('click', lataa);
 $('unohda').addEventListener('click', () => {
   avain = ''; try { localStorage.removeItem(AVAIN_NIMI); } catch (er) {}
-  $('readme').innerHTML = ''; $('asukkaat').innerHTML = ''; $('loki').innerHTML = '';
+  $('readme').innerHTML = ''; $('readme-loppu').innerHTML = ''; $('asukkaat').innerHTML = ''; $('loki').innerHTML = '';
   naytaOvi('');
 });
 

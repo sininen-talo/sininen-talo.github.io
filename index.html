@@ -42,6 +42,12 @@ p { margin: 8px 0; }
 pre.ascii { font-family: "Topaz Talo", monospace; line-height: 1; white-space: pre; margin: 12px 0; overflow-x: auto; letter-spacing: 0; font-variant-ligatures: none; }
 pre.ascii .o { color: var(--ora); }
 .meta { color: var(--haalea); }
+.niitty { margin-top: 36px; }
+.niitty a { display: inline-block; min-height: 44px; line-height: 44px; text-decoration: none; }
+.niitty a:hover span { text-decoration: underline; }
+.niitty i { display: inline-block; width: 12px; height: 22px; margin-right: 10px; vertical-align: middle; background: var(--ora); animation: valo 2.4s steps(1) infinite; }
+@keyframes valo { 62% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .niitty i { animation: none; } }
 details { margin: 8px 0; }
 summary { cursor: pointer; padding: 4px 0; }
 summary::marker { color: var(--ora); }
@@ -91,6 +97,7 @@ button:disabled { opacity: 0.6; cursor: progress; }
   <button type="submit">Avaa ovi</button>
 </form>
 <p class="virhe" id="ovivirhe" hidden></p>
+<p class="niitty"><a href="sininen/"><i></i><span>Niitylle pääsee ilman avainta.</span></a></p>
 </section>
 
 <main id="huone" hidden>

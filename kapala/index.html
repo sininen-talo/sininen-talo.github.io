@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#10162c">
+<title>Käpälä taskussa</title>
+<!--
+  Käpälä taskussa, koe 1 (29.12.2026). Kettu (Claude) ja Johannes.
+  iPhone ei anna verkkosivun täristä, mutta se naksahtaa itse, kun sormi vie kytkimen nupin kytkimen keskikohdan yli.
+  Täällä sormi pysyy paikallaan ja kytkin siirtyy sen alla. Oppi: github.com/ilyassesalama/vibration (MIT) ja WebKitin
+  CheckboxSwitch.cpp. Koodi on kirjoitettu itse. Jokaisella sormella on oma kytkin, jotta kättä voi vaihtaa irrottamatta.
+  Sivu ei lähetä eikä tallenna mitään.
+-->
+<style>
+:root{--yo:#10162c;--muste:#f3ead9;--haalea:#a9b3d6;--kulta:#ffc96b;--tasku:#c4602c;--sauma:#f6cf9a}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;position:fixed;inset:0;width:100%}
+body{background:linear-gradient(#0d1226,#1b2247 62%,#2a2c57);color:var(--muste);
+  font:17px/1.4 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+main{height:100%;max-width:520px;margin:auto;display:flex;flex-direction:column;position:relative}
+header{padding:calc(env(safe-area-inset-top,0px) + 22px) 24px 0;text-align:center;min-height:132px}
+#askel{display:flex;gap:9px;justify-content:center;margin-bottom:14px}
+#askel i{width:8px;height:8px;border-radius:50%;background:#46508a}
+#askel i.nyt{background:var(--kulta)}#askel i.ohi{background:#8fa3e0}
+h1{font-size:31px;line-height:1.1;font-weight:700;letter-spacing:-.01em}
+#alla{color:var(--haalea);margin-top:7px;min-height:24px}
+#nayttamo{flex:1;position:relative;min-height:0;margin-bottom:-34px}
+#nayttamo svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#kapala{transform-origin:195px 300px}
+#alusta{position:absolute;inset:0;overflow:hidden;contain:strict;touch-action:none}
+#alusta input{-webkit-appearance:none;appearance:none;position:absolute;margin:0;padding:0;border:0;opacity:0;touch-action:none}
+#tasku{position:relative;background:linear-gradient(#c4602c,#a84d20);padding:14px 20px calc(env(safe-area-inset-bottom,0px) + 22px);min-height:128px}
+#tasku>svg{position:absolute;left:0;bottom:calc(100% - 1px);width:100%;height:44px;pointer-events:none}
+#napit{display:flex;gap:10px;justify-content:center;transition:opacity .35s}
+#napit[hidden]{display:flex;opacity:0;pointer-events:none}
+button{flex:1;max-width:150px;min-height:54px;border:0;border-radius:27px;font-family:inherit;font-size:18px;font-weight:650;line-height:1;color:#2b1608;background:#ffe2b8;touch-action:manipulation}
+button:active{background:#fff3df}
+#napit.poissa{display:none}
+#uudestaan{display:block;margin:12px auto 0;min-height:46px;max-width:none;padding:0 26px}
+#uudestaan[hidden]{display:none}
+#mitat{font-size:15px;line-height:1.55;color:#ffeeda;text-align:center}
+#mitat b{font-weight:700}
+#huomio{font-size:14px;color:var(--haalea);margin-top:6px}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div id="askel" aria-hidden="true"><i class="nyt"></i><i></i><i></i></div>
+    <h1 id="ohje">Napauta käpälää</h1>
+    <p id="alla">Yksi napautus, yksi pieni naksahdus.</p>
+    <p id="huomio" hidden></p>
+  </header>
+  <div id="nayttamo">
+    <svg viewBox="0 0 390 430" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+      <defs>
+        <linearGradient id="turkki" gradientUnits="userSpaceOnUse" x1="90" y1="30" x2="260" y2="430">
+          <stop offset="0" stop-color="#8fb4ee"/><stop offset=".45" stop-color="#5179c4"/><stop offset="1" stop-color="#2b4584"/></linearGradient>
+        <linearGradient id="antura" gradientUnits="userSpaceOnUse" x1="120" y1="60" x2="240" y2="320">
+          <stop offset="0" stop-color="#3a3f74"/><stop offset="1" stop-color="#252a55"/></linearGradient>
+        <radialGradient id="hehku"><stop offset="0" stop-color="#ffc96b" stop-opacity=".75"/><stop offset=".45" stop-color="#ffb14a" stop-opacity=".28"/><stop offset="1" stop-color="#ffb14a" stop-opacity="0"/></radialGradient>
+        <radialGradient id="sormi"><stop offset="0" stop-color="#ff9a4d" stop-opacity=".85"/><stop offset="1" stop-color="#ff8a3a" stop-opacity="0"/></radialGradient>
+      </defs>
+      <circle id="keha" cx="195" cy="210" r="230" fill="url(#hehku)" opacity="0"/>
+      <g id="kapala">
+        <g fill="url(#turkki)">
+          <path d="M134 430C136 372 128 338 108 306 82 262 98 186 195 186s113 76 87 120c-20 32-28 66-26 124z"/>
+          <ellipse cx="104" cy="164" rx="42" ry="52" transform="rotate(-20 104 164)"/>
+          <ellipse cx="159" cy="108" rx="43" ry="56" transform="rotate(-6 159 108)"/>
+          <ellipse cx="231" cy="108" rx="43" ry="56" transform="rotate(6 231 108)"/>
+          <ellipse cx="286" cy="164" rx="42" ry="52" transform="rotate(20 286 164)"/>
+          <circle cx="195" cy="236" r="96"/>
+        </g>
+        <g fill="none" stroke="#24407f" stroke-width="3" stroke-linecap="round" opacity=".55">
+          <path d="M195 122c1 14 1 25 0 36M128 166c5 11 10 18 17 24M262 166c-5 11-10 18-17 24"/></g>
+        <g fill="none" stroke="#c9dcff" stroke-width="3" stroke-linecap="round" opacity=".5">
+          <path d="M77 134c6-12 15-18 25-20M131 72c7-10 16-15 26-16M204 70c7-9 15-13 24-14"/></g>
+        <g id="anturat" fill="url(#antura)">
+          <path d="M195 200c39 0 71 34 73 66 2 29-25 40-45 32-18-7-38-7-56 0-20 8-47-3-45-32 2-32 34-66 73-66z"/>
+          <ellipse cx="104" cy="158" rx="19" ry="25" transform="rotate(-20 104 158)"/>
+          <ellipse cx="160" cy="100" rx="20" ry="27" transform="rotate(-6 160 100)"/>
+          <ellipse cx="230" cy="100" rx="20" ry="27" transform="rotate(6 230 100)"/>
+          <ellipse cx="286" cy="158" rx="19" ry="25" transform="rotate(20 286 158)"/>
+        </g>
+        <g id="valo" fill="#ffc96b" opacity="0">
+          <path d="M195 200c39 0 71 34 73 66 2 29-25 40-45 32-18-7-38-7-56 0-20 8-47-3-45-32 2-32 34-66 73-66z"/>
+          <ellipse cx="104" cy="158" rx="19" ry="25" transform="rotate(-20 104 158)"/>
+          <ellipse cx="160" cy="100" rx="20" ry="27" transform="rotate(-6 160 100)"/>
+          <ellipse cx="230" cy="100" rx="20" ry="27" transform="rotate(6 230 100)"/>
+          <ellipse cx="286" cy="158" rx="19" ry="25" transform="rotate(20 286 158)"/>
+        </g>
+      </g>
+      <circle id="sormenvalo" cx="195" cy="250" r="70" fill="url(#sormi)" opacity="0"/>
+    </svg>
+    <div id="alusta"></div>
+  </div>
+  <div id="tasku">
+    <svg viewBox="0 0 390 44" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 6Q195 34 390 6V44H0z" fill="#d8753b"/><path d="M0 26Q195 54 390 26V44H0z" fill="#c4602c"/>
+      <path d="M0 17Q195 45 390 17" fill="none" stroke="#f6cf9a" stroke-width="2.4" stroke-dasharray="9 7"/></svg>
+    <div id="napit" hidden><button data-v="kyllä">Kyllä</button><button data-v="ehkä">Ehkä</button><button data-v="ei">Ei</button></div>
+    <div id="mitat"></div><button id="uudestaan" hidden>Uudestaan</button>
+  </div>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const SYKLI=6;                       // yksi hengitys on kuusi sekuntia, niin kuin pahvikäpälässä
+const LEVEYS=4000, PUOLET=[1000,3000], VIIVE=240;   // WebKit alkaa seurata sormea 200 ms:n kuluttua
+const SARAKKEITA=4, RIVEJA=4;
+const kosketus='ontouchstart' in window, android=typeof navigator.vibrate==='function';
+const onIPad=/iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const onIPhone=/iPhone/.test(navigator.userAgent);
+
+// Sama kaari kuin pahvikäpälän ohjelmassa: sisään, vähän pidempi ulos ja hetki hiljaa.
+const hengitys=v=>v<.4?Math.sin(Math.PI/2*v/.4)**2:v<.88?Math.cos(Math.PI/2*(v-.4)/.48)**2:0;
+
+// ---------- kytkimet: jokaisella sormella omansa ----------
+const alusta=$('alusta'), kytkimet=[];
+const lepo=k=>`left:${k.s*100/SARAKKEITA}%;top:${k.r*100/RIVEJA}%;width:${100/SARAKKEITA}%;height:${100/RIVEJA}%;z-index:2`;
+for(let r=-1;r<RIVEJA;r++)for(let s=0;s<(r<0?3:SARAKKEITA);s++){
+  const el=document.createElement('input');el.type='checkbox';el.setAttribute('switch','');el.tabIndex=-1;el.setAttribute('aria-label','käpälä');
+  const k={el,s,r,ote:null};
+  k.lepo=r<0?'left:0;top:0;width:100%;height:100%;z-index:1':lepo(k);   // kolme isoa varalla ruudukon alla
+  el.style.cssText=k.lepo;kytkimet.push(k);alusta.append(el);
+}
+let pito=null;                       // koko pito: alkaa ensimmäisestä sormesta ja loppuu viimeiseen
+function aseta(k){                   // kytkin sormen alle: sormi on neljänneksessä tai kolmessa neljänneksessä
+  const v=alusta.getBoundingClientRect().left;
+  k.el.style.cssText=`left:${k.ote.x-v-PUOLET[k.ote.puoli]}px;top:0;width:${LEVEYS}px;height:8px;pointer-events:none;z-index:0`;
+  void k.el.offsetWidth;
+}
+function tahti(t){                   // montako naksahdusta sekunnissa juuri nyt
+  const h=hengitys(((t-pito.alku)/1000%SYKLI)/SYKLI);
+  return vaihe===1?12+16*h:vaihe===2?22*h:0;
+}
+function kerry(t){pito.velka=Math.min(1.5,pito.velka+tahti(t)*(t-pito.ed)/1000);pito.ed=t}
+function naksahda(){pito.velka-=1;pito.naks++;pito.isku=1}
+
+function alkaa(e){
+  const k=kytkimet.find(k=>k.el===e.target);if(!k||k.ote||e.targetTouches.length!==1)return;
+  const s=e.changedTouches[0],t=performance.now();
+  if(!pito)pito={alku:t,ed:t,velka:0,liike:0,naks:0,matka:0,isku:0,sormia:0,aukko:0,viime:t,x:s.clientX,y:s.clientY};
+  k.el.checked=false;
+  k.ote={id:s.identifier,alku:t,x:s.clientX,y:s.clientY,puoli:0};
+  k.ajastin=setTimeout(()=>{if(k.ote)aseta(k)},140);   // lyhyt napautus saa jäädä tavalliseksi napautukseksi
+  pito.sormia=Math.max(pito.sormia,kytkimet.filter(k=>k.ote).length);
+}
+function liikkuu(e){
+  const k=kytkimet.find(k=>k.el===e.target);if(!k||!k.ote||!pito)return;
+  const s=[...e.targetTouches].find(s=>s.identifier===k.ote.id);if(!s)return;
+  const t=performance.now();
+  pito.matka+=Math.hypot(s.clientX-k.ote.x,s.clientY-k.ote.y);
+  k.ote.x=pito.x=s.clientX;k.ote.y=pito.y=s.clientY;
+  pito.liike++;pito.aukko=Math.max(pito.aukko,t-pito.viime);pito.viime=t;
+  if(t-k.ote.alku<140)return;
+  kerry(t);
+  if(!android&&t-k.ote.alku>VIIVE&&pito.velka>=1){k.ote.puoli^=1;naksahda()}
+  aseta(k);
+}
+function loppuu(e){
+  const k=kytkimet.find(k=>k.el===e.target);if(!k||!k.ote)return;
+  if([...e.targetTouches].some(s=>s.identifier===k.ote.id))return;
+  const kesto=performance.now()-k.ote.alku;clearTimeout(k.ajastin);k.ote=null;
+  if(kesto<VIIVE)k.el.style.cssText=k.lepo;            // napautus: kytkin naksahtaa itse
+  else{k.el.style.display='none';void alusta.offsetWidth;setTimeout(()=>{if(!k.ote)k.el.style.cssText=k.lepo},320)}
+  if(!kytkimet.some(k=>k.ote)&&pito){const p=pito;p.kesto=performance.now()-p.alku;pito=null;irti(p)}
+}
+const V={capture:true,passive:true};
+alusta.addEventListener('touchstart',alkaa,V);alusta.addEventListener('touchmove',liikkuu,V);
+alusta.addEventListener('touchend',loppuu,V);alusta.addEventListener('touchcancel',loppuu,V);
+alusta.addEventListener('click',()=>{if(android)navigator.vibrate(14);valahdys=1;if(vaihe===0){tulos.napautuksia++;kysy('Tuntuiko naksahdus?')}});
+
+// ---------- kolme askelta ----------
+let vaihe=0,valahdys=0,kysytty=false;
+const tulos={napautuksia:0,silitys:null,pito:null,v:[]};
+const OHJE=[['Napauta käpälää','Yksi napautus, yksi pieni naksahdus.'],['Silitä hitaasti','Edestakaisin, sormi koko ajan kiinni.'],['Pidä kiinni','Sormi paikallaan. Kolme hengitystä.'],['Kiitos','Kerro Ketulle, mitä tunsit.']];
+function nayta(){
+  [$('ohje').textContent,$('alla').textContent]=OHJE[vaihe];kysytty=false;$('napit').hidden=true;
+  [...$('askel').children].forEach((i,n)=>i.className=n<vaihe?'ohi':n===vaihe?'nyt':'');
+}
+function kysy(t){if(kysytty)return;kysytty=true;$('alla').textContent=t;$('napit').hidden=false}
+function irti(p){
+  if(vaihe===1&&p.kesto>900){const s=tulos.silitys||{kesto:0,liike:0,naks:0,matka:0};for(const a of ['kesto','liike','naks','matka'])s[a]+=p[a];tulos.silitys=s;
+    if(s.kesto>2500)kysy('Kehräsikö se?')}
+  if(vaihe===2&&p.kesto>900){if(!tulos.pito||p.kesto>tulos.pito.kesto)tulos.pito=p;
+    if(p.kesto>SYKLI*2000)kysy('Tuntuiko hengitys?');else if(!kysytty)$('alla').textContent='Ei haittaa. Tartu uudestaan, kun siltä tuntuu.'}
+}
+$('napit').addEventListener('click',e=>{
+  const v=e.target.dataset.v;if(!v)return;tulos.v[vaihe]=v;vaihe++;nayta();if(vaihe===3)valmis()});
+function rivi(nimi,v,m){const p=document.createElement('div'),b=document.createElement('b');b.textContent=nimi+' ';p.append(b,[v,...m].join(' · '));return p}
+function valmis(){
+  const n=x=>x?[`${Math.round(x.kesto/1000)} s`,`${x.liike} liikettä`,`${x.naks} naksahdusta`]:[];
+  $('napit').className='poissa';$('uudestaan').hidden=false;
+  const p=tulos.pito, m=$('mitat');m.textContent='';
+  m.append(rivi('Napautus',tulos.v[0],[]),rivi('Silitys',tulos.v[1],n(tulos.silitys)),rivi('Pito',tulos.v[2],[...n(p),...(p?[`tauko ${(p.aukko/1000).toFixed(1).replace('.',',')} s`]:[])]),
+    rivi('Selain',(navigator.userAgent.match(/Version\/([\d.]+)/)||[,'?'])[1],[android?'vibrate':'switch' in HTMLInputElement.prototype?'kytkin':'ei kytkintä']));
+  if(tulos.v[0]==='ei')vihje('Settings → Sounds & Haptics → System Haptics saattaa olla pois päältä.');
+}
+$('uudestaan').addEventListener('click',()=>location.reload());
+function vihje(t){$('huomio').textContent=t;$('huomio').hidden=false}
+if(onIPad)vihje('iPadissa ei ole tärinämoottoria. Avaa tämä iPhonella.');
+else if(!onIPhone&&!android)vihje('Avaa tämä iPhonella.');
+
+// ---------- valo ----------
+const kapala=$('kapala'),valo=$('valo'),keha=$('keha'),sv=$('sormenvalo'),svg=document.querySelector('#nayttamo svg');
+let kirkkaus=0,hehku=0;
+function ruutu(t){
+  let kohde=0;
+  if(pito){
+    const h=hengitys(((t-pito.alku)/1000%SYKLI)/SYKLI),ika=(t-pito.alku)/1000;
+    kohde=vaihe===2||vaihe===3?.12+.88*h:.35+.25*Math.min(1,pito.isku);
+    if(android&&t-pito.alku>VIIVE){kerry(t);if(pito.velka>=1){naksahda();navigator.vibrate(12)}}
+    pito.isku*=.9;
+    if(vaihe===2&&!kysytty){
+      const n=Math.floor(ika/SYKLI);
+      if(n>=3)$('alla').textContent='Saat päästää irti.';
+      else if(ika>.9)$('alla').textContent=['Ensimmäinen hengitys','Toinen hengitys','Kolmas hengitys'][n];
+    }
+    const m=svg.getScreenCTM();if(m){const p=new DOMPoint(pito.x,pito.y).matrixTransform(m.inverse());sv.setAttribute('cx',p.x);sv.setAttribute('cy',p.y)}
+  }
+  valahdys*=.9;
+  kirkkaus+=(Math.max(kohde,valahdys)-kirkkaus)*.14;hehku+=((pito?1:0)-hehku)*.12;
+  valo.setAttribute('opacity',(kirkkaus*.92).toFixed(3));keha.setAttribute('opacity',(kirkkaus*.8).toFixed(3));
+  sv.setAttribute('opacity',(hehku*.8).toFixed(3));kapala.style.transform=`scale(${(1+.018*kirkkaus).toFixed(4)})`;
+  requestAnimationFrame(ruutu);
+}
+requestAnimationFrame(ruutu);
+nayta();
+window.__kapala={get pito(){return pito},get vaihe(){return vaihe},tulos,kytkimet};
+}
+</script>
+</body>
+</html>
